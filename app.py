@@ -266,7 +266,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
     if use_fast_paid:
         candidate_models = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"]
     else:
-        live_models = get_fast_free_models()
+        live_models = []
         # 把實測效果最好的 particle-ai/particle-1:free 放在第一位，其餘作為備援
         candidate_models = ["particle-ai/particle-1:free"]
         for m in live_models:
