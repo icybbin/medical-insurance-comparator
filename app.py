@@ -293,8 +293,8 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 
             first_piece = ""
             for chunk in stream_obj:
-                if chunk.choices and chunk.choices.delta.content:
-                    first_piece = chunk.choices.delta.content
+                if chunk.choices and chunk.choices[0].delta.content:
+                    first_piece = chunk.choices[0].delta.content
                     break
 
             if not first_piece:
@@ -307,8 +307,8 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
             def stream_generator():
                 yield first_piece
                 for chunk in stream_obj:
-                    if chunk.choices and chunk.choices.delta.content:
-                        yield chunk.choices.delta.content
+                    if chunk.choices and chunk.choices[0].delta.content:
+                        yield chunk.choices[0].delta.content
 
             final_text = st.write_stream(stream_generator())
             clean_final = final_text.replace("```markdown", "").replace("```", "").strip()
