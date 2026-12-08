@@ -263,7 +263,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
         max_retries=0,
     )
 
-       if use_fast_paid:
+    if use_fast_paid:
         candidate_models = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"]
     else:
         live_models = get_fast_free_models()
