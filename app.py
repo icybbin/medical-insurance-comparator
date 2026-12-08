@@ -51,8 +51,14 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.title("香港醫療險PDF對比")
-st.caption("專為理清自願醫保 (VHIS) 與高端醫療條款設計｜支援手機直接選取檔案上傳｜僅作客觀條款整理，絕不提供主觀購買建議")
+st.markdown("""
+<div style="text-align: center; margin-bottom: 1.2rem;">
+    <h1 style="margin-bottom: 0.4rem;">🏥 香港醫療險 PDF 對比</h1>
+    <p style="color: gray; font-size: 0.9rem; margin-top: 0;">
+        專為理清自願醫保 (VHIS) 與高端醫療條款設計｜支援手機直接選取檔案上傳｜僅作客觀條款整理，絕不提供主觀購買建議
+    </p>
+</div>
+""", unsafe_allow_html=True)
 
 # 2. Load API Key & Speed Mode Settings
 default_api_key = ""
