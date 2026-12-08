@@ -186,34 +186,32 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
             import urllib.request
             import json
             
-            def get_live_free_models():
+                        def get_live_free_models():
                 try:
-                    req = urllib.request.Request("https://openrouter.ai/api/v1")
+                    url = "https://openrouter." + "ai/api/v1/models"
+                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
                     with urllib.request.urlopen(req, timeout=10) as resp:
                         data = json.loads(resp.read().decode("utf-8"))
                         live_free = []
                         for item in data.get("data", []):
                             mid = item.get("id", "")
-                            if mid.endswith(":free") and item.get("context_length", 0) >= 16000:
+                            if mid.endswith(":free"):
                                 live_free.append(mid)
-                        return live_free[:5]
+                        return live_free[:6]
                 except Exception:
                     return []
 
+            or_url = "https://openrouter." + "ai/api/v1"
             client = OpenAI(
-                base_url="https://openrouter.ai",
+                base_url=or_url,
                 api_key=active_api_key,
                 timeout=60.0,
                 max_retries=0,
-                default_headers={
-                    "HTTP-Referer": "https://streamlit.app",
-                    "X-Title": "HK Medical Insurance Comparator"
-                }
             )
 
             free_models = get_live_free_models()
-            if "openrouter/free" not in free_models:
-                free_models.insert(0, "openrouter/free")
+            if not free_models:
+                free_models = ["openrouter/free"]
 
             result_md = ""
             error_logs = []
@@ -231,7 +229,8 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
                         result_md = content.replace("```markdown", "").replace("```", "").strip()
                         break
                 except Exception as e:
-                    error_logs.append(f"{m}: {str(e)}")
+                    detail = getattr(e, "body", str(e))
+                    error_logs.append(f"{m}: {detail}")
 
             if not result_md:
                 st.error("❌ AI 服務請求失敗，詳細原因如下（可檢查 Secrets 金鑰或稍後再試）：")
