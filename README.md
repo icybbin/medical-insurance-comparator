@@ -23,7 +23,7 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
 * **Smart Key-Page Extraction (`pypdf`)**: Automatically scans uploaded PDFs and prioritizes core benefit schedule pages based on domain keywords to focus on the most relevant figures.
 * **14-Point Standardized HK Medical Comparison**: Extracts and compares Geographical Cover, Room Level, Deductibles, Annual/Lifetime Limits, Surgical Fees, MRI/CT Co-insurance, Non-surgical Cancer Treatment, Pre/Post-Hospitalization Outpatient Care, Psychiatric Cover, Unknown Pre-existing Conditions, and Guaranteed Renewal Age.
 * **Anti-Hallucination Page Citations**: Every extracted figure or clause includes exact PDF page references `(P.x)` for quick verification against the original brochure.
-* **Streaming Output & Local Caching**: Supports real-time typewriter streaming (`st.write_stream`), MD5 hash caching for instant repeat lookups, and one-click `.md` report download.
+* **Streaming Output, HTML Export & WhatsApp Copy**: Supports real-time typewriter streaming (`st.write_stream`), MD5 hash caching for instant repeat lookups, **one-click downloadable `.html` reports** (viewable directly in any mobile/desktop browser without extra apps), and a quick-copy panel for sharing via WhatsApp.
 
 ### ⚠️ Limitations & Notes
 
@@ -34,7 +34,7 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
 ### 🛠️ Tech Stack
 
 * **Frontend & Web Framework**: `Streamlit` (Custom Dark/Light theme responsive CSS)
-* **PDF Parsing & Caching**: `pypdf`, `hashlib` (MD5 session caching)
+* **PDF Parsing, Formatting & Caching**: `pypdf`, `markdown` (HTML report rendering), `hashlib` (MD5 session caching)
 * **AI Engine**: `openai` SDK connected to **OpenRouter API** (Streaming mode + custom API key override)
 * **Cloud Hosting**: **Streamlit Community Cloud**
 
@@ -66,7 +66,8 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
 * **核心保障頁面智能篩選 (`pypdf`)**：自動掃描整份 PDF 並依據醫療險關鍵字優先提取「保障利益表」核心頁面，減少無關法律聲明干擾。
 * **香港醫療險 14 大核心維度對比**：自動彙整保障地區、病房級別、墊底費選項、每年/終身限額、外科手術賠償、MRI/CT 共同保險、非手術癌症治療、出入院門診、精神科上限、未知已有疾病賠償階梯及保證續保年齡。
 * **原文頁碼標註防幻覺**：所有數據與條款均附上 `(P.x)` 頁碼出處，方便隨時回頭核對原始文件。
-* **打字機即時串流與快取下載**：支援串流即時顯示生成進度、相同文件組合秒開快取，並提供一鍵下載 `.md` 對比報告。
+* **即時串流、HTML 網頁報告匯出與一鍵轉發**：支援即時顯示生成進度、相同文件組合秒開快取；提供**一鍵下載 `.html` 排版報告**（任何手機或電腦瀏覽器免裝軟件即可直接點開查看表格），並附設純文字展開區方便複製轉發 WhatsApp。
+
 
 ### ⚠️ 現有局限與使用說明
 
@@ -76,9 +77,9 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
 
 ### 🛠️ 技術棧 (Tech Stack)
 
-* **網頁介面框架**：`Streamlit`（自適應深色/淺色模式 CSS 排版）
-* **PDF 解析與快取**：`pypdf`、`hashlib`（MD5 雜湊快取）
-* **AI 推理介面**：`openai` SDK 串接 **OpenRouter API**（支援串流輸出與自訂 Key 切換）
+* **網頁介面框架**：`Streamlit`（自適應深色/淺色模式CSS排版）
+* **PDF解析、報告渲染與快取**：`pypdf`、`markdown`（HTML表格生成）、`hashlib`（MD5雜湊快取）
+* **AI推理介面**：`openai` SDK 串接 **OpenRouter API**（支援串流輸出與自訂Key切換）
 * **雲端免費託管**：**Streamlit Community Cloud**
 
 ### ⚙️ 部署與環境變數設定
@@ -89,3 +90,12 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
    ```toml
    OPENROUTER_API_KEY = "sk-or-v1-你的金鑰"
    ```
+### 📱 視覺效果
+
+<img width="817" height="861" alt="image" src="https://github.com/user-attachments/assets/43228672-99fa-4261-b6ff-aa8e3cd18a6d" />
+
+<img width="750" height="846" alt="image" src="https://github.com/user-attachments/assets/41fdc47a-ca07-4f9f-866a-7008647f7f01" />
+
+<img width="778" height="840" alt="image" src="https://github.com/user-attachments/assets/8ed4a6ae-4d67-4965-bd10-9f9d05b494fc" />
+
+<img width="853" height="542" alt="image" src="https://github.com/user-attachments/assets/adea3e19-be1b-4173-81cc-7d75b7a9127c" />
