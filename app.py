@@ -165,13 +165,37 @@ def render_export_tools(markdown_text):
     st.markdown("---")
     col_dl, col_cp = st.columns(2)
     with col_dl:
+               import markdown
+        html_body = markdown.markdown(markdown_text, extensions=['tables'])
+        full_html_report = f"""<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>香港醫療險客觀對比報告</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; color: #222; max-width: 850px; margin: 20px auto; padding: 0 16px; }}
+  h3 {{ color: #1a365d; border-bottom: 2px solid #1a73e8; padding-bottom: 6px; margin-top: 24px; }}
+  table {{ width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }}
+  th {{ background-color: #f0f4f8; color: #1a365d; text-align: left; padding: 10px; border: 1px solid #cbd5e1; }}
+  td {{ padding: 10px; border: 1px solid #cbd5e1; vertical-align: top; }}
+  td:first-child {{ font-weight: bold; background-color: #f8fafc; width: 22%; }}
+</style>
+</head>
+<body>
+<h2>🏥 香港醫療險客觀條款對比報告</h2>
+{html_body}
+</body>
+</html>"""
+
         st.download_button(
-            label="📥 下載此份對比報告 (.md 檔案)",
-            data=markdown_text.encode("utf-8"),
-            file_name="香港醫療險對比報告.md",
-            mime="text/markdown",
+            label="📥 下載對比報告 (瀏覽器直接開啟)",
+            data=full_html_report.encode("utf-8"),
+            file_name="香港醫療險客觀對比報告.html",
+            mime="text/html",
             use_container_width=True
         )
+
     with col_cp:
         with st.expander("📋 點此展開純文字（方便手機全選複製發WhatsApp）"):
             st.code(markdown_text, language="markdown")
