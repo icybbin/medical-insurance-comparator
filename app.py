@@ -28,30 +28,31 @@ st.markdown("""
         width: 100%;
         border-collapse: collapse;
         font-size: 14px;
-    }
-    th {
-        background-color: #f0f4f8;
-        color: #1a365d;
-        font-weight: bold;
-        text-align: left;
-        padding: 10px 8px;
-        border-bottom: 2px solid #cbd5e1;
-    }
-    td {
-        padding: 10px 8px;
-        border-bottom: 1px solid #e2e8f0;
-        vertical-align: top;
         line-height: 1.5;
     }
-    td:first-child, th:first-child {
-        min-width: 115px;
-        font-weight: 600;
-        background-color: #fafbfc;
+    th {
+        background-color: rgba(26, 115, 232, 0.15) !important;
+        color: inherit !important;
+        font-weight: bold;
+        text-align: left;
+        padding: 12px 10px;
+        border-bottom: 2px solid rgba(128, 128, 128, 0.4);
+    }
+    td {
+        padding: 12px 10px;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+        vertical-align: top;
+        color: inherit !important;
+    }
+    td:first-child {
+        font-weight: bold;
+        width: 22%;
+        background-color: rgba(128, 128, 128, 0.08) !important;
     }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("🏥 香港醫療險 PDF 客觀對比助手")
+st.title("香港醫療險PDF對比")
 st.caption("專為理清自願醫保 (VHIS) 與高端醫療條款設計｜支援手機直接選取檔案上傳｜僅作客觀條款整理，絕不提供主觀購買建議")
 
 # ==========================================
@@ -262,10 +263,15 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
         max_retries=0,
     )
 
-    if use_fast_paid:
+       if use_fast_paid:
         candidate_models = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"]
     else:
-        candidate_models = get_ordered_free_models()
+        live_models = get_fast_free_models()
+        # 把實測效果最好的 particle-ai/particle-1:free 放在第一位，其餘作為備援
+        candidate_models = ["particle-ai/particle-1:free"]
+        for m in live_models:
+            if m not in candidate_models:
+                candidate_models.append(m)
         if "openrouter/free" not in candidate_models:
             candidate_models.append("openrouter/free")
 
