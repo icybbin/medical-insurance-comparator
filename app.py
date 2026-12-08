@@ -188,7 +188,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
             
             def get_live_free_models():
                 try:
-                    req = urllib.request.Request("https://openrouter.ai")
+                    req = urllib.request.Request("https://openrouter.ai/api/v1")
                     with urllib.request.urlopen(req, timeout=10) as resp:
                         data = json.loads(resp.read().decode("utf-8"))
                         live_free = []
