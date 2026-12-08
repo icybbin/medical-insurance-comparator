@@ -257,7 +257,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
         if "openrouter/free" not in candidate_models:
             candidate_models.append("openrouter/free")
 
-       status_box = st.empty()
+    status_box = st.empty()
     error_logs = []
     success_flag = False
 
