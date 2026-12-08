@@ -79,19 +79,42 @@ with col1:
 with col2:
     file_b = st.file_uploader("上傳【計劃 B】PDF", type=["pdf"], key="pdf_b")
 
-# 提取 PDF 文字並附上頁碼標籤 (方便核對原文防幻覺)
-def extract_pdf_with_pages(uploaded_file, max_pages=35):
+# 提取 PDF 核心保障頁面並附上頁碼標籤 (過濾無關法律條文，大幅節省 Token)
+def extract_key_pages_with_pages(uploaded_file, max_chars=9000):
     reader = PdfReader(uploaded_file)
     total_pages = len(reader.pages)
-    pages_to_read = min(total_pages, max_pages)
-    extracted = []
-    for i in range(pages_to_read):
+    keywords = ["保障表", "保障項目", "每年限額", "終身限額", "病房", "外科醫生", "手術", "磁力共振", "電腦掃描", "未知", "已有疾病", "續保", "墊底費", "自付費", "Benefit", "Limit"]
+    
+    priority_pages = []
+    other_pages = []
+    
+    for i in range(total_pages):
         text = reader.pages[i].extract_text() or ""
-        text = " ".join(text.split())  # 清理多餘換行與空白
-        if text:
-            extracted.append(f"[第 {i+1} 頁]: {text}")
-    full_text = "\n".join(extracted)
-    return full_text, total_pages
+        text = " ".join(text.split())
+        if not text:
+            continue
+        page_str = f"[第 {i+1} 頁]: {text}"
+        # 計算該頁命中多少個核心醫療險關鍵字
+        score = sum(1 for kw in keywords if kw in text)
+        if score >= 2:
+            priority_pages.append((score, i, page_str))
+        else:
+            other_pages.append((i, page_str))
+            
+    # 優先選取關鍵字最密集的頁面（通常是保障利益表）
+    priority_pages.sort(key=lambda x: (-x[0], x[1]))
+    selected = [p[2] for p in priority_pages] + [p[1] for p in other_pages]
+    
+    result_text = ""
+    for p in selected:
+        if len(result_text) + len(p) > max_chars:
+            remaining = max_chars - len(result_text)
+            if remaining > 300:
+                result_text += "\n" + p[:remaining]
+            break
+        result_text += ("\n" + p) if result_text else p
+        
+    return result_text, total_pages
 
 # ==========================================
 # 4. 觸發分析與生成客觀對比表
@@ -105,33 +128,29 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
         st.warning("⚠️ 請先同時上傳【計劃 A】與【計劃 B】兩份 PDF 文件再開始對比。")
         st.stop()
 
-    with st.spinner("📖 正在讀取兩份 PDF 條款並核對頁碼，請稍候（約 15–30 秒）..."):
+    with st.spinner("📖 正在智能篩選核心保障表並生成對比報告（約 10–20 秒）..."):
         try:
-            text_a, pages_a = extract_pdf_with_pages(file_a)
-            text_b, pages_b = extract_pdf_with_pages(file_b)
+            text_a, pages_a = extract_key_pages_with_pages(file_a, max_chars=9000)
+            text_b, pages_b = extract_key_pages_with_pages(file_b, max_chars=9000)
 
             if len(text_a) < 100 or len(text_b) < 100:
                 st.error("❌ 無法從 PDF 中讀取到足夠的文字。這可能是純掃描圖片檔（無文字層），請改用官方電子版 PDF 產品小冊子或建議書。")
                 st.stop()
 
-            # 限制單份長度避免超過免費模型上下文限制
-            text_a = text_a[:22000]
-            text_b = text_b[:22000]
-
             prompt = f"""
-你是一位專業、客觀且嚴謹的香港醫療保險條款整理專家。請根據下方提供的【計劃 A】與【計劃 B】PDF 原文內容，使用**繁體中文**生成一份清晰、結構化的客觀對比報告。
+你是一位專業、客觀且嚴謹的香港醫療保險條款整理專家。請根據下方提供的【計劃 A】與【計劃 B】PDF 核心頁面原文，使用**繁體中文**生成一份清晰、結構化的客觀對比報告。
 
 【嚴格遵守規則】：
 1. **絕對中立客觀**：只列出事實、數字與條款差異，**嚴禁**給出「推薦買哪一家」、「哪個比較好」等主觀購買建議。
 2. **精準標註頁碼**：凡是引用保額、限額、天數或百分比時，請在括號內標註原文出自第幾頁（例如：`每年 1,000 萬港元 (P.4)`）。
-3. **誠實標示缺失**：若某份 PDF 中未提及該項目，請直接填寫「文件未提及 / 需查閱完整保單條款」，切勿自行猜測編造。
+3. **誠實標示缺失**：若提供的頁面中未提及該項目，請直接填寫「未在摘要頁提及 / 需核對完整條款」，切勿自行猜測編造。
 4. 直接輸出乾淨的 Markdown 格式，不要用 ```markdown 代碼區塊包裹。
 
 請嚴格按照以下兩個部分輸出：
 
 ### 📊 一、 核心保障與條款對比表
 
-請建立一張 Markdown 表格，欄位為：`對比項目` | `計劃 A（請填入實際產品名稱）` | `計劃 B（請填入實際產品名稱）`
+請建立一張 Markdown 表格，欄位為：`對比項目` | `計劃 A（填入實際產品名稱）` | `計劃 B（填入實際產品名稱）`
 
 必須包含以下 **14 個香港醫療險核心對比項目**（按順序排列）：
 1. **保險公司與產品名稱**（註明屬於自願醫保標準/靈活計劃或高端醫療）
@@ -180,6 +199,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
             ]
 
             result_md = ""
+            error_logs = []
             for m in free_models:
                 try:
                     response = client.chat.completions.create(
@@ -194,17 +214,19 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
                         result_md = content.replace("```markdown", "").replace("```", "").strip()
                         break
                 except Exception as e:
-                    print(f"Model {m} error: {e}")
+                    error_logs.append(f"{m}: {str(e)}")
 
             if not result_md:
-                st.error("❌ 目前免費 AI 服務繁忙，請稍等幾秒再按一次按鈕，或在上方「進階設定」輸入你自己的 OpenRouter Key。")
+                st.error("❌ AI 服務請求失敗，詳細原因如下（可檢查 Secrets 金鑰或稍後再試）：")
+                with st.expander("查看詳細錯誤日誌"):
+                    for err in error_logs:
+                        st.code(err)
             else:
                 st.success("✅ 對比表生成完成！（手機用戶可左右滑動表格查看完整欄位）")
                 st.markdown("---")
                 st.markdown(result_md)
                 st.markdown("---")
 
-                # 提供一鍵下載 Markdown 報告按鈕
                 st.download_button(
                     label="📥 下載此份對比報告 (.md 文字檔)",
                     data=result_md.encode("utf-8"),
