@@ -130,22 +130,27 @@ def extract_key_pages_cached(file_bytes, max_chars=8500):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_fast_free_models():
-    """向 OpenRouter 查詢線上存活且非慢速推理的免費模型"""
+    """向 OpenRouter 查詢線上存活且非慢速推理的主流免費模型"""
     try:
         url = "https://openrouter." + "ai/api/v1/models"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             fast_free = []
-            # 排除會思考很久的推理模型，確保串流秒出字
-            slow_keywords = ["r1", "thinking", "reasoning", "qwq"]
+            slow_keywords = ["r1", "thinking", "reasoning", "qwq", "flint", "recursive", "deephermes"]
+            preferred = ["llama", "mistral", "gemma", "qwen", "gpt", "gemini"]
             for item in data.get("data", []):
                 mid = item.get("id", "")
-                if mid.endswith(":free") and not any(k in mid.lower() for k in slow_keywords):
-                    fast_free.append(mid)
+                low = mid.lower()
+                if mid.endswith(":free") and not any(k in low for k in slow_keywords):
+                    if any(p in low for p in preferred):
+                        fast_free.insert(0, mid)
+                    else:
+                        fast_free.append(mid)
             return fast_free[:6]
     except Exception:
         return []
+
 
 # 初始化 Session State 用於保存最近一次的對比結果（支援相同檔案 0.1 秒秒開）
 if "report_cache" not in st.session_state:
@@ -252,15 +257,13 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
         if "openrouter/free" not in candidate_models:
             candidate_models.append("openrouter/free")
 
-    status_box = st.empty()
+       status_box = st.empty()
     error_logs = []
-    stream_obj = None
-    used_model = ""
+    success_flag = False
 
-    # 依序嘗試建立串流連線，一旦連通立刻開始打字機輸出
     for m in candidate_models:
         try:
-            status_box.info(f"⚡ 正在連線極速節點 `{m}` 準備串流生成...")
+            status_box.info(f"⚡ 正在嘗試高速節點 `{m}`...")
             stream_obj = client.chat.completions.create(
                 model=m,
                 messages=[
@@ -269,35 +272,31 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
                 ],
                 stream=True
             )
-            used_model = m
-            break
-        except Exception as e:
-            detail = getattr(e, "body", str(e))
-            error_logs.append(f"{m}: {detail}")
 
-    if not stream_obj:
-        status_box.empty()
-        st.error("❌ 目前所有 AI 節點暫時無回應，詳細原因如下：")
-        with st.expander("查看詳細錯誤日誌"):
-            for err in error_logs:
-                st.code(err)
-    else:
-        status_box.success(f"🚀 已連線 `{used_model}`，正在即時生成對比表...")
-        st.markdown("---")
-
-        # 定義打字機串流生成器
-        def stream_generator():
+            # 先讀取第一個有效文字片段，確認該模型真的有在輸出正文
+            first_piece = ""
             for chunk in stream_obj:
                 if chunk.choices and chunk.choices[0].delta.content:
-                    text_piece = chunk.choices[0].delta.content
-                    yield text_piece
+                    first_piece = chunk.choices[0].delta.content
+                    break
 
-        try:
+            if not first_piece:
+                error_logs.append(f"{m}: 模型連線成功但未輸出正文（空回應）")
+                continue
+
+            status_box.success(f"🚀 已連線 `{m}`，正在即時生成對比表...")
+            st.markdown("---")
+
+            def stream_generator():
+                yield first_piece
+                for chunk in stream_obj:
+                    if chunk.choices and chunk.choices[0].delta.content:
+                        yield chunk.choices[0].delta.content
+
             final_text = st.write_stream(stream_generator())
-            # 清理可能殘留的 markdown 標記並存入快取
             clean_final = final_text.replace("```markdown", "").replace("```", "").strip()
             st.session_state.report_cache[pair_hash] = clean_final
-            status_box.success(f"✅ 對比報告生成完成！（由 `{used_model}` 生成，已自動快取）")
+            status_box.success(f"✅ 對比報告生成完成！（由 `{m}` 生成，已自動快取）")
             st.markdown("---")
 
             st.download_button(
@@ -307,7 +306,16 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
                 mime="text/markdown",
                 use_container_width=True
             )
-        except Exception as stream_err:
-            status_box.empty()
-            st.error(f"❌ 串流傳輸中斷（免費節點偶發限流），請再按一次按鈕重試：{stream_err}")
+            success_flag = True
+            break
 
+        except Exception as e:
+            detail = getattr(e, "body", str(e))
+            error_logs.append(f"{m}: {detail}")
+
+    if not success_flag:
+        status_box.empty()
+        st.error("❌ 目前免費 AI 節點暫時無有效回應，詳細原因如下（建議可於進階設定勾選商業極速模式或稍後重試）：")
+        with st.expander("查看詳細錯誤日誌"):
+            for err in error_logs:
+                st.code(err)
