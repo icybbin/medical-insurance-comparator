@@ -219,7 +219,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
         st.success("⚡ 已從本地快取瞬間載入此兩份保單的對比報告！")
         st.markdown("---")
         cached_md = st.session_state.report_cache[pair_hash]
-        st.markdown(cached_md)
+        st.markdown(cached_md, unsafe_allow_html=True)
         render_export_tools(cached_md)
         st.stop()
 
@@ -238,6 +238,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 2. **精準標註頁碼**：凡是引用保額、限額、天數或百分比時，請在括號內標註原文出自第幾頁（例如：`每年1,000萬港元 (P.4)`）。
 3. **誠實標示缺失**：若提供的頁面中未提及該項目，請直接填寫「未在摘要頁提及/需核對完整條款」，切勿自行猜測編造。
 4. 直接輸出乾淨的 Markdown 格式，不要用 ```markdown 代碼區塊包裹。
+5. 表格儲存格內請使用分號「；」或頓號分隔多項內容，嚴禁使用 <br> 或任何 HTML 標籤。
 
 請嚴格按照以下兩個部分輸出：
 
@@ -332,7 +333,12 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
                     if chunk.choices and chunk.choices[0].delta.content:
                         yield chunk.choices[0].delta.content
 
-            final_text = st.write_stream(stream_generator())
+            stream_placeholder = st.empty()
+            final_text = ""
+            for piece in stream_generator():
+                final_text += piece
+                stream_placeholder.markdown(final_text, unsafe_allow_html=True)
+
             clean_final = final_text.replace("```markdown", "").replace("```", "").strip()
             st.session_state.report_cache[pair_hash] = clean_final
             status_box.success(f"✅ 對比報告生成完成！（由 `{m}` 生成，已自動快取）")
