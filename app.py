@@ -7,11 +7,10 @@ import streamlit as st
 from pypdf import PdfReader
 from openai import OpenAI
 
-# ==========================================
-# 1. 網頁基本設定 (適配手機與電腦螢幕)
-# ==========================================
+# 1. Basic Page Configuration (Responsive for Mobile & Desktop)
+
 st.set_page_config(
-    page_title="香港醫療險 PDF 客觀對比助手",
+    page_title="香港醫療險PDF對比助手",
     page_icon="🏥",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -55,9 +54,7 @@ st.markdown("""
 st.title("香港醫療險PDF對比")
 st.caption("專為理清自願醫保 (VHIS) 與高端醫療條款設計｜支援手機直接選取檔案上傳｜僅作客觀條款整理，絕不提供主觀購買建議")
 
-# ==========================================
-# 2. 讀取 API Key 與速度模式設定
-# ==========================================
+# 2. Load API Key & Speed Mode Settings
 default_api_key = ""
 try:
     if "OPENROUTER_API_KEY" in st.secrets:
@@ -68,24 +65,22 @@ except Exception:
 if not default_api_key:
     default_api_key = os.environ.get("OPENROUTER_API_KEY", "")
 
-with st.expander("⚙️ 進階設定（自訂 API Key / 切換極速商業模型）", expanded=not bool(default_api_key)):
+with st.expander("⚙️ 進階設定（自訂API Key/切換極速商業模型）", expanded=not bool(default_api_key)):
     custom_key = st.text_input(
         "自訂 OpenRouter API Key（留空則使用系統預設）：",
         type="password",
         placeholder="sk-or-v1-..."
     )
     use_fast_paid = st.checkbox(
-        "⚡ 啟用商業極速模式（需帳號內有餘額，3–5 秒秒出結果，每次約 HK\$0.01）",
+        "⚡ 啟用商業極速模式（需帳號內有餘額，3–5秒秒出結果，每次約HK\$0.01）",
         value=False
     )
 
 active_api_key = custom_key.strip() if custom_key.strip() else default_api_key
 
-# ==========================================
-# 3. 手機友善雙檔案上傳區
-# ==========================================
+# 3. Mobile-Friendly Dual File Upload Area
 st.markdown("### 📄 第一步：上傳兩份醫療險 PDF 文件")
-st.info("💡 **手機操作提示**：點擊下方按鈕後，選擇「檔案 / 瀏覽」即可直接從手機或 iCloud/Google Drive 選取保單小冊子或建議書 PDF。")
+st.info("💡 **手機操作提示**：點擊下方按鈕後，選擇「檔案 / 瀏覽」即可直接從手機或iCloud/Google Drive選取保單小冊子或建議書PDF。")
 
 col1, col2 = st.columns(2)
 with col1:
@@ -93,9 +88,8 @@ with col1:
 with col2:
     file_b = st.file_uploader("上傳【計劃 B】PDF", type=["pdf"], key="pdf_b")
 
-# ==========================================
-# 4. 核心功能函數 (快取解析 + 置頂黃金模型)
-# ==========================================
+
+# 4. Core Functions (Cached Parsing + Pinned Golden Model)
 @st.cache_data(show_spinner=False)
 def extract_key_pages_cached(file_bytes, max_chars=8500):
     reader = PdfReader(io.BytesIO(file_bytes))
@@ -168,25 +162,23 @@ def render_export_tools(markdown_text):
         st.download_button(
             label="📥 下載此份對比報告 (.md 檔案)",
             data=markdown_text.encode("utf-8"),
-            file_name="香港醫療險客觀對比報告.md",
+            file_name="香港醫療險對比報告.md",
             mime="text/markdown",
             use_container_width=True
         )
     with col_cp:
-        with st.expander("📋 點此展開純文字（方便手機全選複製發 WhatsApp）"):
+        with st.expander("📋 點此展開純文字（方便手機全選複製發WhatsApp）"):
             st.code(markdown_text, language="markdown")
 
+# 5. Trigger Analysis & Streaming Output with First-Token Detection
 
-# ==========================================
-# 5. 觸發分析與首字檢測串流輸出
-# ==========================================
 if st.button("🔍 開始生成客觀條款對比表", type="primary", use_container_width=True):
     if not active_api_key:
-        st.error("❌ 尚未設定 OpenRouter API Key！請先展開上方的「進階設定」貼上你的 API Key，或在雲端 Secrets 中設定。")
+        st.error("❌ 尚未設定 OpenRouter API Key！請先展開上方的「進階設定」貼上你的API Key，或在雲端Secrets中設定。")
         st.stop()
 
     if not file_a or not file_b:
-        st.warning("⚠️ 請先同時上傳【計劃 A】與【計劃 B】兩份 PDF 文件再開始對比。")
+        st.warning("⚠️ 請先同時上傳【計劃 A】與【計劃 B】兩份PDF文件再開始對比。")
         st.stop()
 
     bytes_a = file_a.getvalue()
@@ -205,16 +197,16 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
     text_b, pages_b = extract_key_pages_cached(bytes_b, max_chars=8500)
 
     if len(text_a) < 100 or len(text_b) < 100:
-        st.error("❌ 無法從 PDF 中讀取到足夠的文字。這可能是純掃描圖片檔（無文字層），請改用官方電子版 PDF 產品小冊子或建議書。")
+        st.error("❌ 無法從PDF中讀取到足夠的文字。這可能是純掃描圖片檔（無文字層），請改用官方電子版PDF產品小冊子或建議書。")
         st.stop()
 
     prompt = f"""
-你是一位專業、客觀且嚴謹的香港醫療保險條款整理專家。請根據下方提供的【計劃 A】與【計劃 B】PDF 核心頁面原文，使用**繁體中文**生成一份清晰、結構化的客觀對比報告。
+你是一位專業、客觀且嚴謹的香港醫療保險條款整理專家。請根據下方提供的【計劃 A】與【計劃 B】PDF核心頁面原文，使用**繁體中文**生成一份清晰、結構化的客觀對比報告。
 
 【嚴格遵守規則】：
 1. **絕對中立客觀**：只列出事實、數字與條款差異，**嚴禁**給出「推薦買哪一家」、「哪個比較好」等主觀購買建議。
-2. **精準標註頁碼**：凡是引用保額、限額、天數或百分比時，請在括號內標註原文出自第幾頁（例如：`每年 1,000 萬港元 (P.4)`）。
-3. **誠實標示缺失**：若提供的頁面中未提及該項目，請直接填寫「未在摘要頁提及 / 需核對完整條款」，切勿自行猜測編造。
+2. **精準標註頁碼**：凡是引用保額、限額、天數或百分比時，請在括號內標註原文出自第幾頁（例如：`每年1,000萬港元 (P.4)`）。
+3. **誠實標示缺失**：若提供的頁面中未提及該項目，請直接填寫「未在摘要頁提及/需核對完整條款」，切勿自行猜測編造。
 4. 直接輸出乾淨的 Markdown 格式，不要用 ```markdown 代碼區塊包裹。
 
 請嚴格按照以下兩個部分輸出：
@@ -232,26 +224,26 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 6. **終身保障總限額**（註明是否設終身上限）
 7. **病房及膳食費上限**（全數賠償或每日上限金額）
 8. **外科醫生費 / 手術費賠償**（全數賠償，或按大/中/小型手術分級設限）
-9. **訂明診斷成像檢測（MRI / CT / PET）**（註明共同保險 Co-insurance 比例，如 30% 自付或 100% 全賠，及每年上限）
+9. **訂明診斷成像檢測（MRI/CT/PET）**（註明共同保險Co-insurance比例，如30%自付或100%全賠，及每年上限）
 10. **非手術癌症治療**（化療、電療、標靶、免疫治療上限）
 11. **入院前 / 出院後門診護理**（包含門診次數、天數限制及中醫/物理治療）
 12. **精神科住院治療上限**
-13. **未知的已有疾病等候期與賠償比例**（列出第 1 年、第 2 年、第 3 年及第 4 年起的賠償百分比）
+13. **未知的已有疾病等候期與賠償比例**（列出第1年、第2年、第3年及第4年起的賠償百分比）
 14. **保證續保年齡上限**
 
 ---
 
 ### 🔍 二、 條款核心差異客觀重點（5 點精簡總結）
-用 5 個簡潔的條列重點，客觀指出這兩份計劃在**保障結構、賠償方式（分項設限 vs 全數賠償）、自付比例或特殊限制**上最顯著的 5 個不同之處（同樣不作任何購買推薦）。
+用 5 個簡潔的條列重點，客觀指出這兩份計劃在**保障結構、賠償方式（分項設限 vs 全數賠償）、自付比例或特殊限制**上最顯著的5個不同之處（同樣不作任何購買推薦）。
 
 ---
 
-【計劃 A 檔案名稱：{file_a.name}（共 {pages_a} 頁）】：
+【計劃A檔案名稱：{file_a.name}（共 {pages_a} 頁）】：
 {text_a}
 
 ---
 
-【計劃 B 檔案名稱：{file_b.name}（共 {pages_b} 頁）】：
+【計劃B檔案名稱：{file_b.name}（共 {pages_b} 頁）】：
 {text_b}
 """
 
@@ -281,7 +273,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 
     for m in candidate_models:
         try:
-            status_box.info(f"🧠 正在使用 `{m}` 深度解析保單條款與核對頁碼（約需 15–25 秒，請稍候）...")
+            status_box.info(f"🧠 正在使用 `{m}` 深度解析保單條款與核對頁碼（約需15–25秒，請稍候）...")
             stream_obj = client.chat.completions.create(
                 model=m,
                 messages=[
@@ -301,7 +293,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
                 error_logs.append(f"{m}: 模型連線成功但未輸出正文（空回應）")
                 continue
 
-            status_box.success(f"🚀 已連線 `{m}`，正在即時輸出 14 項條款對比表...")
+            status_box.success(f"🚀 已連線 `{m}`，正在即時輸出14項條款對比表...")
             st.markdown("---")
 
             def stream_generator():
