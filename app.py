@@ -185,8 +185,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 """
             import urllib.request
             import json
-            
-                        def get_live_free_models():
+            def get_live_free_models():
                 try:
                     url = "https://openrouter." + "ai/api/v1/models"
                     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
