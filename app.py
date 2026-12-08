@@ -183,20 +183,37 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 【計劃 B 檔案名稱：{file_b.name}（共 {pages_b} 頁）】：
 {text_b}
 """
+            import urllib.request
+            import json
+            
+            def get_live_free_models():
+                try:
+                    req = urllib.request.Request("https://openrouter.ai")
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                        live_free = []
+                        for item in data.get("data", []):
+                            mid = item.get("id", "")
+                            if mid.endswith(":free") and item.get("context_length", 0) >= 16000:
+                                live_free.append(mid)
+                        return live_free[:5]
+                except Exception:
+                    return []
 
             client = OpenAI(
                 base_url="https://openrouter.ai",
                 api_key=active_api_key,
                 timeout=60.0,
                 max_retries=0,
+                default_headers={
+                    "HTTP-Referer": "https://streamlit.app",
+                    "X-Title": "HK Medical Insurance Comparator"
+                }
             )
 
-            free_models = [
-                "openrouter/free",
-                "meta-llama/llama-3.3-70b-instruct:free",
-                "qwen/qwen3-235b-a22b:free",
-                "google/gemma-3-27b-it:free"
-            ]
+            free_models = get_live_free_models()
+            if "openrouter/free" not in free_models:
+                free_models.insert(0, "openrouter/free")
 
             result_md = ""
             error_logs = []
