@@ -1,4 +1,5 @@
 import os
+import io
 import json
 import hashlib
 import urllib.request
@@ -21,7 +22,7 @@ st.markdown("""
     .block-container {
         padding-top: 1.5rem;
         padding-bottom: 3rem;
-        max-width: 820px;
+        max-width: 850px;
     }
     table {
         width: 100%;
@@ -40,6 +41,12 @@ st.markdown("""
         padding: 10px 8px;
         border-bottom: 1px solid #e2e8f0;
         vertical-align: top;
+        line-height: 1.5;
+    }
+    td:first-child, th:first-child {
+        min-width: 115px;
+        font-weight: 600;
+        background-color: #fafbfc;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -86,11 +93,10 @@ with col2:
     file_b = st.file_uploader("上傳【計劃 B】PDF", type=["pdf"], key="pdf_b")
 
 # ==========================================
-# 4. 核心功能函數 (快取解析 + 過濾慢速模型)
+# 4. 核心功能函數 (快取解析 + 置頂黃金模型)
 # ==========================================
 @st.cache_data(show_spinner=False)
 def extract_key_pages_cached(file_bytes, max_chars=8500):
-    import io
     reader = PdfReader(io.BytesIO(file_bytes))
     total_pages = len(reader.pages)
     keywords = [
@@ -98,10 +104,10 @@ def extract_key_pages_cached(file_bytes, max_chars=8500):
         "手術", "磁力共振", "電腦掃描", "未知", "已有疾病", "續保",
         "墊底費", "自付費", "Benefit", "Limit", "Deductible"
     ]
-    
+
     priority_pages = []
     other_pages = []
-    
+
     for i in range(total_pages):
         text = reader.pages[i].extract_text() or ""
         text = " ".join(text.split())
@@ -113,10 +119,10 @@ def extract_key_pages_cached(file_bytes, max_chars=8500):
             priority_pages.append((score, i, page_str))
         else:
             other_pages.append((i, page_str))
-            
+
     priority_pages.sort(key=lambda x: (-x[0], x[1]))
     selected = [p[2] for p in priority_pages] + [p[1] for p in other_pages]
-    
+
     result_text = ""
     for p in selected:
         if len(result_text) + len(p) > max_chars:
@@ -125,39 +131,53 @@ def extract_key_pages_cached(file_bytes, max_chars=8500):
                 result_text += "\n" + p[:remaining]
             break
         result_text += ("\n" + p) if result_text else p
-        
+
     return result_text, total_pages
 
+
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_fast_free_models():
-    """向 OpenRouter 查詢線上存活且非慢速推理的主流免費模型"""
+def get_ordered_free_models():
+    """置頂實測效果最佳的 particle-1:free，並動態補充線上其他可用免費模型作為備援"""
+    primary_models = ["particle-ai/particle-1:free"]
     try:
         url = "https://openrouter." + "ai/api/v1/models"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            fast_free = []
-            slow_keywords = ["r1", "thinking", "reasoning", "qwq", "flint", "recursive", "deephermes"]
-            preferred = ["llama", "mistral", "gemma", "qwen", "gpt", "gemini"]
+            exclude = ["flint", "recursive", "r1", "thinking", "reasoning", "qwq"]
             for item in data.get("data", []):
                 mid = item.get("id", "")
                 low = mid.lower()
-                if mid.endswith(":free") and not any(k in low for k in slow_keywords):
-                    if any(p in low for p in preferred):
-                        fast_free.insert(0, mid)
-                    else:
-                        fast_free.append(mid)
-            return fast_free[:6]
+                if mid.endswith(":free") and mid not in primary_models and not any(k in low for k in exclude):
+                    primary_models.append(mid)
+            return primary_models[:5]
     except Exception:
-        return []
+        return primary_models
 
 
-# 初始化 Session State 用於保存最近一次的對比結果（支援相同檔案 0.1 秒秒開）
 if "report_cache" not in st.session_state:
     st.session_state.report_cache = {}
 
+
+def render_export_tools(markdown_text):
+    """提供下載與一鍵複製區塊"""
+    st.markdown("---")
+    col_dl, col_cp = st.columns(2)
+    with col_dl:
+        st.download_button(
+            label="📥 下載此份對比報告 (.md 檔案)",
+            data=markdown_text.encode("utf-8"),
+            file_name="香港醫療險客觀對比報告.md",
+            mime="text/markdown",
+            use_container_width=True
+        )
+    with col_cp:
+        with st.expander("📋 點此展開純文字（方便手機全選複製發 WhatsApp）"):
+            st.code(markdown_text, language="markdown")
+
+
 # ==========================================
-# 5. 觸發分析與打字機串流輸出
+# 5. 觸發分析與首字檢測串流輸出
 # ==========================================
 if st.button("🔍 開始生成客觀條款對比表", type="primary", use_container_width=True):
     if not active_api_key:
@@ -172,20 +192,12 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
     bytes_b = file_b.getvalue()
     pair_hash = hashlib.md5(bytes_a + bytes_b).hexdigest()
 
-    # 檢查是否已經比對過這兩份完全相同的 PDF（快取命中則 0.1 秒秒開）
     if pair_hash in st.session_state.report_cache:
         st.success("⚡ 已從本地快取瞬間載入此兩份保單的對比報告！")
         st.markdown("---")
         cached_md = st.session_state.report_cache[pair_hash]
         st.markdown(cached_md)
-        st.markdown("---")
-        st.download_button(
-            label="📥 下載此份對比報告 (.md 文字檔)",
-            data=cached_md.encode("utf-8"),
-            file_name="香港醫療險客觀對比報告.md",
-            mime="text/markdown",
-            use_container_width=True
-        )
+        render_export_tools(cached_md)
         st.stop()
 
     text_a, pages_a = extract_key_pages_cached(bytes_a, max_chars=8500)
@@ -246,14 +258,14 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
     client = OpenAI(
         base_url=or_url,
         api_key=active_api_key,
-        timeout=25.0,  # 單一模型超過 25 秒沒回應就立刻快切下一個
+        timeout=45.0,
         max_retries=0,
     )
 
     if use_fast_paid:
         candidate_models = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"]
     else:
-        candidate_models = get_fast_free_models()
+        candidate_models = get_ordered_free_models()
         if "openrouter/free" not in candidate_models:
             candidate_models.append("openrouter/free")
 
@@ -263,7 +275,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 
     for m in candidate_models:
         try:
-            status_box.info(f"⚡ 正在嘗試高速節點 `{m}`...")
+            status_box.info(f"🧠 正在使用 `{m}` 深度解析保單條款與核對頁碼（約需 15–25 秒，請稍候）...")
             stream_obj = client.chat.completions.create(
                 model=m,
                 messages=[
@@ -273,39 +285,31 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
                 stream=True
             )
 
-            # 先讀取第一個有效文字片段，確認該模型真的有在輸出正文
             first_piece = ""
             for chunk in stream_obj:
-                if chunk.choices and chunk.choices[0].delta.content:
-                    first_piece = chunk.choices[0].delta.content
+                if chunk.choices and chunk.choices.delta.content:
+                    first_piece = chunk.choices.delta.content
                     break
 
             if not first_piece:
                 error_logs.append(f"{m}: 模型連線成功但未輸出正文（空回應）")
                 continue
 
-            status_box.success(f"🚀 已連線 `{m}`，正在即時生成對比表...")
+            status_box.success(f"🚀 已連線 `{m}`，正在即時輸出 14 項條款對比表...")
             st.markdown("---")
 
             def stream_generator():
                 yield first_piece
                 for chunk in stream_obj:
-                    if chunk.choices and chunk.choices[0].delta.content:
-                        yield chunk.choices[0].delta.content
+                    if chunk.choices and chunk.choices.delta.content:
+                        yield chunk.choices.delta.content
 
             final_text = st.write_stream(stream_generator())
             clean_final = final_text.replace("```markdown", "").replace("```", "").strip()
             st.session_state.report_cache[pair_hash] = clean_final
             status_box.success(f"✅ 對比報告生成完成！（由 `{m}` 生成，已自動快取）")
-            st.markdown("---")
 
-            st.download_button(
-                label="📥 下載此份對比報告 (.md 文字檔)",
-                data=clean_final.encode("utf-8"),
-                file_name="香港醫療險客觀對比報告.md",
-                mime="text/markdown",
-                use_container_width=True
-            )
+            render_export_tools(clean_final)
             success_flag = True
             break
 
