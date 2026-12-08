@@ -90,8 +90,20 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
    ```toml
    OPENROUTER_API_KEY = "sk-or-v1-你的金鑰"
    ```
+
 ### 📱 視覺效果
 
-<img width="817" height="861" alt="image" src="https://github.com/user-attachments/assets/43228672-99fa-4261-b6ff-aa8e3cd18a6d" />
+1. 網頁頁面
+<img width="857" height="544" alt="image" src="https://github.com/user-attachments/assets/2e8a4dd1-2cd0-402d-8503-02416ef577d0" />
 
+2. 上傳成功頁面
+<img width="856" height="586" alt="image" src="https://github.com/user-attachments/assets/ea8e26e8-a92a-4351-83b5-9cccd6158fea" />
+
+3. 產品資訊對比頁面（1）
+<img width="867" height="838" alt="image" src="https://github.com/user-attachments/assets/e368ba96-769f-4265-8297-18831ea4b0c3" />
+
+4. 產品資訊對比頁面（2）
+<img width="865" height="988" alt="image" src="https://github.com/user-attachments/assets/bbc1d18b-ef76-4e6e-a59f-53832b4f8242" />
+
+5. 用戶下載網頁報告頁面
 <img width="853" height="542" alt="image" src="https://github.com/user-attachments/assets/adea3e19-be1b-4173-81cc-7d75b7a9127c" />
