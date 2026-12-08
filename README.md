@@ -1,13 +1,13 @@
-# 🏥 HK Medical Insurance PDF Comparator | 香港醫療險 PDF 客觀對比助手
+# 🏥 HK Medical Insurance PDF Comparator | 香港醫療險PDF對比助手
 
-> **[English](#english-version) | [繁體中文](#繁體中文版本)**
+> **[English](#english-version) | [繁中](#繁中版本)**
 
-🔗 **Live Web App / 線上網頁版體驗**：[https://streamlit.app](https://streamlit.app)
+🔗 **Live Web App / 線上網頁版體驗**：（[https://hk-medical-compare.streamlit.app/])
 
 ---
 
 <a id="english-version"></a>
-## 🇺🇸 English Version
+## English Version
 
 ### 💡 Motivation & Background
 
@@ -50,7 +50,7 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
 ---
 
 <a id="繁體中文版本"></a>
-## 🇹🇼 繁體中文版本
+## 繁中版本
 
 ### 💡 創作初衷與背景
 
@@ -58,11 +58,11 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
 
 之前在保險公司工作時，我發現許多同事為了方便對比其他保司的產品，經常會直接把各家產品小冊子（PDF）丟進通用 AI 聊天機器人裡進行對比。但這樣做有兩個明顯痛點：**每次都要重新構思和輸入提示詞（Prompt），而且 AI 每次輸出的格式不統一，醫療險最關鍵的「魔鬼細節」（如手術分級限額、越級住院扣減、MRI/CT 共同保險比例等）也常常體現不出來。**
 
-因此，我決定開發這個支援手機直接操作的網頁工具，把醫療險的核心審核維度固化下來：只需上傳兩份保單 PDF，系統便會自動整理出一份**涵蓋 14 項核心維度的繁體中文客觀對比表**並標註原文頁碼，純粹呈現條款事實差異，絕不提供任何主觀購買建議。
+因此，我決定開發這個支援手機直接操作的網頁工具，把醫療險的核心審核維度固化下來：只需上傳兩份保單PDF，系統便會自動整理出一份**涵蓋14項核心維度的繁中對比表**並標註原文頁碼，純粹呈現條款事實差異，絕不提供任何主觀購買建議。
 
 ### ✨ 核心功能
 
-* **手機友善響應式介面**：基於 **Streamlit** 構建，手機瀏覽器打開連結即可直接從手機檔案庫、iCloud 或 Google Drive 選取 PDF 上傳，亦可加入手機主畫面當作快捷 App 使用。
+* **手機友善響應式介面**：基於 **Streamlit** 構建，手機瀏覽器打開連結即可直接從手機檔案庫、iCloud 或Google Drive選取PDF上傳，亦可加入手機主畫面當作快捷App使用。
 * **核心保障頁面智能篩選 (`pypdf`)**：自動掃描整份 PDF 並依據醫療險關鍵字優先提取「保障利益表」核心頁面，減少無關法律聲明干擾。
 * **香港醫療險 14 大核心維度對比**：自動彙整保障地區、病房級別、墊底費選項、每年/終身限額、外科手術賠償、MRI/CT 共同保險、非手術癌症治療、出入院門診、精神科上限、未知已有疾病賠償階梯及保證續保年齡。
 * **原文頁碼標註防幻覺**：所有數據與條款均附上 `(P.x)` 頁碼出處，方便隨時回頭核對原始文件。
