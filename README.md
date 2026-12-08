@@ -94,6 +94,4 @@ To solve this, I built a mobile-friendly web tool that standardizes the entire c
 
 <img width="817" height="861" alt="image" src="https://github.com/user-attachments/assets/43228672-99fa-4261-b6ff-aa8e3cd18a6d" />
 
-<img width="778" height="840" alt="image" src="https://github.com/user-attachments/assets/8ed4a6ae-4d67-4965-bd10-9f9d05b494fc" />
-
 <img width="853" height="542" alt="image" src="https://github.com/user-attachments/assets/adea3e19-be1b-4173-81cc-7d75b7a9127c" />
