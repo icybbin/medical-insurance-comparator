@@ -1,4 +1,7 @@
 import os
+import json
+import hashlib
+import urllib.request
 import streamlit as st
 from pypdf import PdfReader
 from openai import OpenAI
@@ -13,13 +16,12 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# 自訂 CSS 優化手機閱讀與表格滑動體驗
 st.markdown("""
 <style>
     .block-container {
         padding-top: 1.5rem;
         padding-bottom: 3rem;
-        max-width: 800px;
+        max-width: 820px;
     }
     table {
         width: 100%;
@@ -46,7 +48,7 @@ st.title("🏥 香港醫療險 PDF 客觀對比助手")
 st.caption("專為理清自願醫保 (VHIS) 與高端醫療條款設計｜支援手機直接選取檔案上傳｜僅作客觀條款整理，絕不提供主觀購買建議")
 
 # ==========================================
-# 2. 讀取 API Key (支援雲端預設與自訂覆蓋)
+# 2. 讀取 API Key 與速度模式設定
 # ==========================================
 default_api_key = ""
 try:
@@ -58,11 +60,15 @@ except Exception:
 if not default_api_key:
     default_api_key = os.environ.get("OPENROUTER_API_KEY", "")
 
-with st.expander("⚙️ 進階設定（選填：自訂 OpenRouter API Key）", expanded=not bool(default_api_key)):
+with st.expander("⚙️ 進階設定（自訂 API Key / 切換極速商業模型）", expanded=not bool(default_api_key)):
     custom_key = st.text_input(
-        "如預設免費額度繁忙，可在此貼上你自己的 OpenRouter API Key：",
+        "自訂 OpenRouter API Key（留空則使用系統預設）：",
         type="password",
         placeholder="sk-or-v1-..."
+    )
+    use_fast_paid = st.checkbox(
+        "⚡ 啟用商業極速模式（需帳號內有餘額，3–5 秒秒出結果，每次約 HK\$0.01）",
+        value=False
     )
 
 active_api_key = custom_key.strip() if custom_key.strip() else default_api_key
@@ -79,11 +85,19 @@ with col1:
 with col2:
     file_b = st.file_uploader("上傳【計劃 B】PDF", type=["pdf"], key="pdf_b")
 
-# 提取 PDF 核心保障頁面並附上頁碼標籤 (過濾無關法律條文，大幅節省 Token)
-def extract_key_pages_with_pages(uploaded_file, max_chars=9000):
-    reader = PdfReader(uploaded_file)
+# ==========================================
+# 4. 核心功能函數 (快取解析 + 過濾慢速模型)
+# ==========================================
+@st.cache_data(show_spinner=False)
+def extract_key_pages_cached(file_bytes, max_chars=8500):
+    import io
+    reader = PdfReader(io.BytesIO(file_bytes))
     total_pages = len(reader.pages)
-    keywords = ["保障表", "保障項目", "每年限額", "終身限額", "病房", "外科醫生", "手術", "磁力共振", "電腦掃描", "未知", "已有疾病", "續保", "墊底費", "自付費", "Benefit", "Limit"]
+    keywords = [
+        "保障表", "保障項目", "每年限額", "終身限額", "病房", "外科醫生",
+        "手術", "磁力共振", "電腦掃描", "未知", "已有疾病", "續保",
+        "墊底費", "自付費", "Benefit", "Limit", "Deductible"
+    ]
     
     priority_pages = []
     other_pages = []
@@ -94,14 +108,12 @@ def extract_key_pages_with_pages(uploaded_file, max_chars=9000):
         if not text:
             continue
         page_str = f"[第 {i+1} 頁]: {text}"
-        # 計算該頁命中多少個核心醫療險關鍵字
         score = sum(1 for kw in keywords if kw in text)
         if score >= 2:
             priority_pages.append((score, i, page_str))
         else:
             other_pages.append((i, page_str))
             
-    # 優先選取關鍵字最密集的頁面（通常是保障利益表）
     priority_pages.sort(key=lambda x: (-x[0], x[1]))
     selected = [p[2] for p in priority_pages] + [p[1] for p in other_pages]
     
@@ -116,8 +128,31 @@ def extract_key_pages_with_pages(uploaded_file, max_chars=9000):
         
     return result_text, total_pages
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_fast_free_models():
+    """向 OpenRouter 查詢線上存活且非慢速推理的免費模型"""
+    try:
+        url = "https://openrouter." + "ai/api/v1/models"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            fast_free = []
+            # 排除會思考很久的推理模型，確保串流秒出字
+            slow_keywords = ["r1", "thinking", "reasoning", "qwq"]
+            for item in data.get("data", []):
+                mid = item.get("id", "")
+                if mid.endswith(":free") and not any(k in mid.lower() for k in slow_keywords):
+                    fast_free.append(mid)
+            return fast_free[:6]
+    except Exception:
+        return []
+
+# 初始化 Session State 用於保存最近一次的對比結果（支援相同檔案 0.1 秒秒開）
+if "report_cache" not in st.session_state:
+    st.session_state.report_cache = {}
+
 # ==========================================
-# 4. 觸發分析與生成客觀對比表
+# 5. 觸發分析與打字機串流輸出
 # ==========================================
 if st.button("🔍 開始生成客觀條款對比表", type="primary", use_container_width=True):
     if not active_api_key:
@@ -128,16 +163,34 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
         st.warning("⚠️ 請先同時上傳【計劃 A】與【計劃 B】兩份 PDF 文件再開始對比。")
         st.stop()
 
-    with st.spinner("📖 正在智能篩選核心保障表並生成對比報告（約 10–20 秒）..."):
-        try:
-            text_a, pages_a = extract_key_pages_with_pages(file_a, max_chars=9000)
-            text_b, pages_b = extract_key_pages_with_pages(file_b, max_chars=9000)
+    bytes_a = file_a.getvalue()
+    bytes_b = file_b.getvalue()
+    pair_hash = hashlib.md5(bytes_a + bytes_b).hexdigest()
 
-            if len(text_a) < 100 or len(text_b) < 100:
-                st.error("❌ 無法從 PDF 中讀取到足夠的文字。這可能是純掃描圖片檔（無文字層），請改用官方電子版 PDF 產品小冊子或建議書。")
-                st.stop()
+    # 檢查是否已經比對過這兩份完全相同的 PDF（快取命中則 0.1 秒秒開）
+    if pair_hash in st.session_state.report_cache:
+        st.success("⚡ 已從本地快取瞬間載入此兩份保單的對比報告！")
+        st.markdown("---")
+        cached_md = st.session_state.report_cache[pair_hash]
+        st.markdown(cached_md)
+        st.markdown("---")
+        st.download_button(
+            label="📥 下載此份對比報告 (.md 文字檔)",
+            data=cached_md.encode("utf-8"),
+            file_name="香港醫療險客觀對比報告.md",
+            mime="text/markdown",
+            use_container_width=True
+        )
+        st.stop()
 
-            prompt = f"""
+    text_a, pages_a = extract_key_pages_cached(bytes_a, max_chars=8500)
+    text_b, pages_b = extract_key_pages_cached(bytes_b, max_chars=8500)
+
+    if len(text_a) < 100 or len(text_b) < 100:
+        st.error("❌ 無法從 PDF 中讀取到足夠的文字。這可能是純掃描圖片檔（無文字層），請改用官方電子版 PDF 產品小冊子或建議書。")
+        st.stop()
+
+    prompt = f"""
 你是一位專業、客觀且嚴謹的香港醫療保險條款整理專家。請根據下方提供的【計劃 A】與【計劃 B】PDF 核心頁面原文，使用**繁體中文**生成一份清晰、結構化的客觀對比報告。
 
 【嚴格遵守規則】：
@@ -183,72 +236,78 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 【計劃 B 檔案名稱：{file_b.name}（共 {pages_b} 頁）】：
 {text_b}
 """
-            import urllib.request
-            import json
-            def get_live_free_models():
-                try:
-                    url = "https://openrouter." + "ai/api/v1/models"
-                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                    with urllib.request.urlopen(req, timeout=10) as resp:
-                        data = json.loads(resp.read().decode("utf-8"))
-                        live_free = []
-                        for item in data.get("data", []):
-                            mid = item.get("id", "")
-                            if mid.endswith(":free"):
-                                live_free.append(mid)
-                        return live_free[:6]
-                except Exception:
-                    return []
 
-            or_url = "https://openrouter." + "ai/api/v1"
-            client = OpenAI(
-                base_url=or_url,
-                api_key=active_api_key,
-                timeout=60.0,
-                max_retries=0,
+    or_url = "https://openrouter." + "ai/api/v1"
+    client = OpenAI(
+        base_url=or_url,
+        api_key=active_api_key,
+        timeout=25.0,  # 單一模型超過 25 秒沒回應就立刻快切下一個
+        max_retries=0,
+    )
+
+    if use_fast_paid:
+        candidate_models = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"]
+    else:
+        candidate_models = get_fast_free_models()
+        if "openrouter/free" not in candidate_models:
+            candidate_models.append("openrouter/free")
+
+    status_box = st.empty()
+    error_logs = []
+    stream_obj = None
+    used_model = ""
+
+    # 依序嘗試建立串流連線，一旦連通立刻開始打字機輸出
+    for m in candidate_models:
+        try:
+            status_box.info(f"⚡ 正在連線極速節點 `{m}` 準備串流生成...")
+            stream_obj = client.chat.completions.create(
+                model=m,
+                messages=[
+                    {"role": "system", "content": "你是一位嚴謹的香港醫療保險條款整理專家，只輸出客觀繁體中文Markdown對比報告，絕不給出購買建議。"},
+                    {"role": "user", "content": prompt}
+                ],
+                stream=True
             )
-
-            free_models = get_live_free_models()
-            if not free_models:
-                free_models = ["openrouter/free"]
-
-            result_md = ""
-            error_logs = []
-            for m in free_models:
-                try:
-                    response = client.chat.completions.create(
-                        model=m,
-                        messages=[
-                            {"role": "system", "content": "你是一位嚴謹的香港醫療保險條款整理專家，只輸出客觀繁體中文Markdown對比報告，絕不給出購買建議。"},
-                            {"role": "user", "content": prompt}
-                        ]
-                    )
-                    content = response.choices[0].message.content
-                    if content:
-                        result_md = content.replace("```markdown", "").replace("```", "").strip()
-                        break
-                except Exception as e:
-                    detail = getattr(e, "body", str(e))
-                    error_logs.append(f"{m}: {detail}")
-
-            if not result_md:
-                st.error("❌ AI 服務請求失敗，詳細原因如下（可檢查 Secrets 金鑰或稍後再試）：")
-                with st.expander("查看詳細錯誤日誌"):
-                    for err in error_logs:
-                        st.code(err)
-            else:
-                st.success("✅ 對比表生成完成！（手機用戶可左右滑動表格查看完整欄位）")
-                st.markdown("---")
-                st.markdown(result_md)
-                st.markdown("---")
-
-                st.download_button(
-                    label="📥 下載此份對比報告 (.md 文字檔)",
-                    data=result_md.encode("utf-8"),
-                    file_name="香港醫療險客觀對比報告.md",
-                    mime="text/markdown",
-                    use_container_width=True
-                )
-
+            used_model = m
+            break
         except Exception as e:
-            st.error(f"❌ 解析過程中發生錯誤：{e}")
+            detail = getattr(e, "body", str(e))
+            error_logs.append(f"{m}: {detail}")
+
+    if not stream_obj:
+        status_box.empty()
+        st.error("❌ 目前所有 AI 節點暫時無回應，詳細原因如下：")
+        with st.expander("查看詳細錯誤日誌"):
+            for err in error_logs:
+                st.code(err)
+    else:
+        status_box.success(f"🚀 已連線 `{used_model}`，正在即時生成對比表...")
+        st.markdown("---")
+
+        # 定義打字機串流生成器
+        def stream_generator():
+            for chunk in stream_obj:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    text_piece = chunk.choices[0].delta.content
+                    yield text_piece
+
+        try:
+            final_text = st.write_stream(stream_generator())
+            # 清理可能殘留的 markdown 標記並存入快取
+            clean_final = final_text.replace("```markdown", "").replace("```", "").strip()
+            st.session_state.report_cache[pair_hash] = clean_final
+            status_box.success(f"✅ 對比報告生成完成！（由 `{used_model}` 生成，已自動快取）")
+            st.markdown("---")
+
+            st.download_button(
+                label="📥 下載此份對比報告 (.md 文字檔)",
+                data=clean_final.encode("utf-8"),
+                file_name="香港醫療險客觀對比報告.md",
+                mime="text/markdown",
+                use_container_width=True
+            )
+        except Exception as stream_err:
+            status_box.empty()
+            st.error(f"❌ 串流傳輸中斷（免費節點偶發限流），請再按一次按鈕重試：{stream_err}")
+
