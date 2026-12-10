@@ -84,7 +84,7 @@ with st.expander("⚙️ 進階設定（自訂API Key/切換極速商業模型�
 active_api_key = custom_key.strip() if custom_key.strip() else default_api_key
 
 # 3. Mobile-Friendly Dual File Upload Area
-st.markdown("### 在此上傳兩份醫療險PDF文件")
+st.markdown("### 第一步：上傳兩份醫療險PDF文件")
 st.info("💡 **手機操作提示**：點擊下方按鈕後，選擇「檔案 / 瀏覽」即可直接從手機或iCloud/Google Drive選取保單小冊子或建議書PDF。")
 
 col1, col2 = st.columns(2)
