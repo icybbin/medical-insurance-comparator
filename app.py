@@ -84,7 +84,7 @@ with st.expander("⚙️ 進階設定（自訂API Key/切換極速商業模型�
 active_api_key = custom_key.strip() if custom_key.strip() else default_api_key
 
 # 3. Mobile-Friendly Dual File Upload Area
-st.markdown("### 📄 第一步：上傳兩份醫療險 PDF 文件")
+st.markdown("### 在此上傳兩份醫療險PDF文件")
 st.info("💡 **手機操作提示**：點擊下方按鈕後，選擇「檔案 / 瀏覽」即可直接從手機或iCloud/Google Drive選取保單小冊子或建議書PDF。")
 
 col1, col2 = st.columns(2)
@@ -182,13 +182,13 @@ def render_export_tools(markdown_text):
 </style>
 </head>
 <body>
-<h2>🏥 香港醫療險客觀條款對比報告</h2>
+<h2>香港醫療險條款對比報告</h2>
 {html_body}
 </body>
 </html>"""
 
         st.download_button(
-            label="📥 下載對比報告 (瀏覽器直接開啟)",
+            label=" 下載對比報告 (瀏覽器直接開啟)",
             data=full_html_report.encode("utf-8"),
             file_name="香港醫療險客觀對比報告.html",
             mime="text/html",
@@ -196,12 +196,12 @@ def render_export_tools(markdown_text):
         )
 
     with col_cp:
-        with st.expander("📋 點此展開純文字（方便手機全選複製發WhatsApp）"):
+        with st.expander(" 點此展開純文字（方便手機全選複製發WhatsApp）"):
             st.code(markdown_text, language="markdown")
 
 # 5. Trigger Analysis & Streaming Output with First-Token Detection
 
-if st.button("🔍 開始生成客觀條款對比表", type="primary", use_container_width=True):
+if st.button(" 開始生成客觀條款對比表", type="primary", use_container_width=True):
     if not active_api_key:
         st.error("❌ 尚未設定 OpenRouter API Key！請先展開上方的「進階設定」貼上你的API Key，或在雲端Secrets中設定。")
         st.stop()
@@ -241,7 +241,7 @@ if st.button("🔍 開始生成客觀條款對比表", type="primary", use_conta
 
 請嚴格按照以下兩個部分輸出：
 
-### 📊 一、 核心保障與條款對比表
+###  一、 核心保障與條款對比表
 
 請建立一張 Markdown 表格，欄位為：`對比項目` | `計劃 A（填入實際產品名稱）` | `計劃 B（填入實際產品名稱）`
 
