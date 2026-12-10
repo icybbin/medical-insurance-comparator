@@ -11,7 +11,6 @@ from openai import OpenAI
 
 st.set_page_config(
     page_title="香港醫療險PDF對比助手",
-    page_icon="🏥",
     layout="centered",
     initial_sidebar_state="collapsed"
 )
@@ -53,7 +52,7 @@ st.markdown("""
 
 st.markdown("""
 <div style="text-align: center; margin-bottom: 1.2rem;">
-    <h1 style="margin-bottom: 0.4rem;">🏥 香港醫療險 PDF 對比</h1>
+    <h1 style="margin-bottom: 0.4rem;">香港醫療險 PDF 對比</h1>
     <p style="color: gray; font-size: 0.9rem; margin-top: 0;">
         專為理清自願醫保 (VHIS) 與高端醫療條款設計｜支援手機直接選取檔案上傳｜僅作客觀條款整理，絕不提供主觀購買建議
     </p>
